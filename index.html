@@ -259,7 +259,7 @@
     }
 
     #gemini-api-key-input {
-      width: 220px;
+      width: 230px;
       font-size: 0.82rem;
       padding: 6px 10px;
     }
@@ -443,26 +443,26 @@
         <div>
           <h3 style="margin:0;font-size:1.05rem;">AI Place Geotechnical &amp; Area Explorer</h3>
           <p style="margin:2px 0 0;font-size:0.84rem;color:var(--muted);">
-            Search any location (e.g., Pauri Garhwal, Dehradun, Nagpur) to get soil conditions, shear strength context, and regional area features.
+            Search any location (e.g., Kotdwar, Tehri, Dehradun, Pauri) for place-specific soil conditions, shear strength context, and area features.
           </p>
         </div>
         <input
           id="gemini-api-key-input"
           type="password"
-          placeholder="Optional: Gemini API Key"
-          title="Stored locally in browser for live AI queries; works with fallback if left blank"
+          placeholder="Gemini API Key (recommended for AI)"
+          title="Stored locally in browser for Gemini AI queries; uses place profile + Open-Meteo geocoding if blank"
         />
       </div>
       <div class="place-controls">
         <input
           id="place-search-input"
           type="text"
-          placeholder="Enter a place name (e.g., Pauri Garhwal, Dehradun, Chennai)..."
+          placeholder="Enter a place name (e.g., Kotdwar, Tehri, Dehradun, Pauri)..."
         />
         <button id="place-search-btn" type="button" class="primary">Analyze Place with AI</button>
       </div>
       <div id="place-ai-result" class="ai-result-card">
-        <strong>Ready for Classroom Demo:</strong> Type any place above and click <em>Analyze Place with AI</em> to inspect typical soil conditions, shear strength factors, and area features, or load representative values directly into the predictor.
+        <strong>Ready for Classroom Demo:</strong> Enter a Gemini API key for live AI responses on any city/town, or search directly to inspect place-specific profiles enriched with Open-Meteo elevation/coordinates.
       </div>
     </section>
 
@@ -675,6 +675,69 @@
         { feature: "Loam_pct", pawnMed: 0.051, pawnMean: 0.053, fastST: 0.005 },
         { feature: "Depth_m", pawnMed: 0.049, pawnMean: 0.057, fastST: 0.002 },
         { feature: "Moisture_Content_pct", pawnMed: 0.047, pawnMean: 0.055, fastST: 0.002 }
+      ];
+
+      const PLACE_PROFILES = [
+        {
+          match: /\bkotdwar\b/i,
+          title: "Kotdwar (Pauri Garhwal Foothills, Uttarakhand)",
+          soilCondition: "Located at the foothill/piedmont transition near the Bhabar and valley alluvial belts, Kotdwar typically features coarse sand, gravel, pebbles, and boulder-bearing alluvial/fan deposits interlayered with silty-clay or loamy lenses.",
+          shearStrengthContext: "Granular sand/gravel layers gain strength from compaction and interparticle friction, whereas finer silt/clay lenses and high monsoon moisture/subsurface seepage can lower effective stress and reduce shear resistance.",
+          areaFeatures: [
+            "Topography & Geology: Foothill valley gateway along the Kho river corridor bordering Shivalik/Bhabar piedmont deposits.",
+            "Hydrology & Moisture: Intense monsoon runoff, stream/torrential flow, and seasonal water-table fluctuations affect pore pressure.",
+            "Engineering Focus: Check river-bank/toe erosion, retaining wall drainage, and strata variability between coarse alluvium and fines."
+          ],
+          suggestedInputs: {
+            Depth_m: 7.5, Sand_pct: 46.0, Loam_pct: 34.0, Clay_pct: 20.0,
+            Moisture_Content_pct: 19.5, Dry_Density_g_cm3: 1.62, Liquid_Limit: 34.0, Plastic_Limit: 19.0
+          }
+        },
+        {
+          match: /\btehri\b/i,
+          title: "Tehri / New Tehri (Tehri Garhwal, Lesser Himalaya)",
+          soilCondition: "Situated in the rugged Lesser Himalayan zone around the Bhagirathi/Bhilangna valleys, Tehri commonly presents colluvial slope debris, residual mountain soils (sandy loam to silty clay loam), and weathered phyllitic/quartzitic rock mass.",
+          shearStrengthContext: "Shear strength on hillslopes is strongly controlled by moisture infiltration, bulk/dry density, fines/clay content, and weak/sheared rock or colluvial slip planes during heavy rain or reservoir/slope saturation.",
+          areaFeatures: [
+            "Topography & Geology: Steep mountain slopes, deep river valleys, and folded Lesser Himalayan metasedimentary formations (phyllites, quartzites, schists).",
+            "Hydrology & Moisture: Monsoon rainfall, slope seepage, and hillside drainage strongly influence pore water pressure and slope stability.",
+            "Engineering Focus: Prioritize slope drainage, retaining/stabilization measures, and detailed borehole/rock-slope logging."
+          ],
+          suggestedInputs: {
+            Depth_m: 11.0, Sand_pct: 28.0, Loam_pct: 44.0, Clay_pct: 28.0,
+            Moisture_Content_pct: 25.0, Dry_Density_g_cm3: 1.46, Liquid_Limit: 40.0, Plastic_Limit: 21.0
+          }
+        },
+        {
+          match: /\bdehradun\b/i,
+          title: "Dehradun (Doon Valley, Uttarakhand)",
+          soilCondition: "Located in the intermontane Doon Valley between the Shivaliks and Lesser Himalaya, subsoils commonly comprise Doon gravel/boulder beds and alluvial sandy/silty loams with localized clay pockets.",
+          shearStrengthContext: "Well-compacted gravel-sand-loam strata offer higher shear resistance when drained, while fine silty-clay layers with elevated moisture or liquidity index show lower undrained/effective strength.",
+          areaFeatures: [
+            "Topography & Geology: Intermontane valley basin flanked by Shivalik ridges to the south and Lesser Himalayan slopes to the north.",
+            "Hydrology & Moisture: Monsoon recharge and piedmont drainage influence shallow groundwater and seasonal moisture.",
+            "Engineering Focus: Verify strata variation (gravelly Doon alluvium vs. fine lenses) and seismic/foundation checks."
+          ],
+          suggestedInputs: {
+            Depth_m: 9.5, Sand_pct: 42.0, Loam_pct: 37.0, Clay_pct: 21.0,
+            Moisture_Content_pct: 20.5, Dry_Density_g_cm3: 1.58, Liquid_Limit: 36.0, Plastic_Limit: 20.0
+          }
+        },
+        {
+          match: /\bpauri\b/i,
+          title: "Pauri (Pauri Garhwal, Lesser Himalaya)",
+          soilCondition: "Positioned on elevated Lesser Himalayan ridges and slopes, Pauri typically features residual hill soils (loam to silty clay loam) and weathered slope colluvium over fractured metamorphic/sedimentary bedrock.",
+          shearStrengthContext: "Shear strength is sensitive to increases in moisture content and liquidity index during monsoon rains, as well as slope angle and soil depth over weathered rock.",
+          areaFeatures: [
+            "Topography & Geology: High-ridge and hillside terrain in Garhwal with steep gradient variations and ridge-spur drainage.",
+            "Hydrology & Moisture: Monsoon precipitation and hillside seepage raise moisture content and pore pressures.",
+            "Engineering Focus: Pay close attention to hillside cut/fill stability, surface runoff diversion, and retaining structures."
+          ],
+          suggestedInputs: {
+            Depth_m: 8.5, Sand_pct: 26.0, Loam_pct: 45.0, Clay_pct: 29.0,
+            Moisture_Content_pct: 24.5, Dry_Density_g_cm3: 1.44, Liquid_Limit: 41.0, Plastic_Limit: 21.0
+          }
+        }
       ];
 
       let uploadedRows = [];
@@ -1043,51 +1106,129 @@
           .replace(/"/g, "&quot;");
       }
 
-      function buildFallbackBrief(place) {
-        const p = place.toLowerCase();
-        const isHill = /pauri|garhwal|dehradun|shimla|nainital|mussoorie|himalaya|uttarakhand|himachal|hill|mountain/.test(p);
-        if (isHill) {
+      async function fetchOpenMeteoGeo(place) {
+        try {
+          const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(place)}&count=1&language=en&format=json`;
+          const res = await fetch(url);
+          if (!res.ok) return null;
+          const json = await res.json();
+          const item = json?.results?.[0];
+          if (!item) return null;
           return {
-            place,
-            source: "Offline / Regional Geotechnical Fallback (No API Key Used)",
-            soilCondition: "Hilly and mountain foothill zones commonly exhibit colluvial and residual soils, weathered rock fragments/gravel, and sandy-silt or silty-clay lenses depending on slope position.",
-            shearStrengthContext: "Shear strength is sensitive to moisture ingress, dry density/compaction, clay/fines content, and pore water pressure during monsoon or seepage events.",
+            resolvedName: [item.name, item.admin2, item.admin1, item.country].filter(Boolean).join(", "),
+            latitude: item.latitude,
+            longitude: item.longitude,
+            elevation: item.elevation
+          };
+        } catch {
+          return null;
+        }
+      }
+
+      async function buildSmartFallbackBrief(place) {
+        const geo = await fetchOpenMeteoGeo(place);
+        const exactMatch = PLACE_PROFILES.find(p => p.match.test(place));
+        const elev = typeof geo?.elevation === "number" ? geo.elevation : null;
+        const locLabel = geo?.resolvedName || place;
+        const geoLine = geo
+          ? `Resolved Location: ${locLabel} (${Number(geo.latitude).toFixed(2)}°N, ${Number(geo.longitude).toFixed(2)}°E${elev !== null ? `, Elevation ~${Math.round(elev)} m` : ""}).`
+          : `Searched Location: ${place}.`;
+
+        if (exactMatch) {
+          return {
+            place: exactMatch.title,
+            source: geo ? "Place Geotechnical Profile + Open-Meteo Geocoding (No Gemini Key)" : "Place Geotechnical Profile (No Gemini Key)",
+            soilCondition: exactMatch.soilCondition,
+            shearStrengthContext: exactMatch.shearStrengthContext,
+            areaFeatures: [geoLine, ...exactMatch.areaFeatures],
+            suggestedInputs: exactMatch.suggestedInputs
+          };
+        }
+
+        const isHighHill = elev !== null && elev >= 900;
+        const isFoothill = elev !== null && elev >= 250 && elev < 900;
+        const hash = [...place.toLowerCase()].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+        const clayShift = (hash % 11) - 5;
+
+        if (isHighHill) {
+          return {
+            place: locLabel,
+            source: "Open-Meteo Elevation + Terrain Heuristic (No Gemini Key)",
+            soilCondition: "Higher-elevation terrain typically features residual hill soils, weathered slope colluvium, and fractured/weathered rock layers with variable fines content.",
+            shearStrengthContext: "Shear strength depends on slope saturation, moisture/liquidity index, compaction/density, and potential weak/weathered seams during heavy rain.",
             areaFeatures: [
-              "Topography & Slopes: Moderate to steep slopes, ridges, and drainage channels requiring slope-stability checks.",
-              "Hydrology & Moisture: Seasonal rainfall and subsurface seepage can lower effective stress and increase instability risk.",
-              "Engineering Note: Prioritize slope drainage, retaining wall design, and site-specific borehole verification."
+              geoLine,
+              "Terrain & Slopes: Elevated hillside/ridge relief where slope angle and drainage control stability.",
+              "Engineering Focus: Evaluate moisture-induced strength loss, subsurface seepage, and retaining/slope drainage."
             ],
             suggestedInputs: {
-              Depth_m: 8.0, Sand_pct: 32.0, Loam_pct: 42.0, Clay_pct: 26.0,
-              Moisture_Content_pct: 24.0, Dry_Density_g_cm3: 1.45, Liquid_Limit: 38.0, Plastic_Limit: 20.0
+              Depth_m: 9.0,
+              Sand_pct: 28.0,
+              Loam_pct: 42.0,
+              Clay_pct: Math.max(12.0, Math.min(50.0, 30.0 + clayShift)),
+              Moisture_Content_pct: 24.0,
+              Dry_Density_g_cm3: 1.46,
+              Liquid_Limit: 40.0,
+              Plastic_Limit: 20.0
             }
           };
         }
+
+        if (isFoothill) {
+          return {
+            place: locLabel,
+            source: "Open-Meteo Elevation + Foothill/Valley Heuristic (No Gemini Key)",
+            soilCondition: "Moderate-elevation foothill/valley zones commonly show alluvial sand, silt, gravel/boulder lenses, and clay-loam layers depending on proximity to drainage channels.",
+            shearStrengthContext: "Shear resistance reflects sand/clay balance, dry density/void ratio, and moisture variations across wet and dry seasons.",
+            areaFeatures: [
+              geoLine,
+              "Terrain & Drainage: Transitional valley/foothill relief with stream/runoff channels and layered sediments.",
+              "Engineering Focus: Check layer transitions, groundwater/moisture swings, and foundation bearing/settlement."
+            ],
+            suggestedInputs: {
+              Depth_m: 8.5,
+              Sand_pct: 38.0,
+              Loam_pct: 36.0,
+              Clay_pct: Math.max(10.0, Math.min(45.0, 26.0 + clayShift)),
+              Moisture_Content_pct: 21.0,
+              Dry_Density_g_cm3: 1.54,
+              Liquid_Limit: 37.0,
+              Plastic_Limit: 19.5
+            }
+          };
+        }
+
         return {
-          place,
-          source: "Offline / General Geotechnical Fallback (No API Key Used)",
-          soilCondition: "Local subsoil composition depends on regional geology—ranging from alluvial sand, silt, and clay deposits in basins to cohesive or granular layers elsewhere.",
-          shearStrengthContext: "Shear strength depends on clay percentage, liquidity/plasticity index, dry density/void ratio, and moisture saturation.",
+          place: locLabel,
+          source: geo ? "Open-Meteo Geocoding + Regional Heuristic (No Gemini Key)" : "Regional Geotechnical Heuristic (No Gemini Key)",
+          soilCondition: "Subsurface strata vary by local basin/alluvial or sedimentary geology, spanning sandy/silty deposits to cohesive clays with distinct plasticity and void ratios.",
+          shearStrengthContext: "Shear strength is governed by clay fraction, liquidity/plasticity index, dry density, and moisture saturation.",
           areaFeatures: [
-            "Site Context: Check local stratigraphy, groundwater table depth, and seasonal moisture variations.",
-            "Foundation & Earthworks: Evaluate bearing capacity, settlement potential, and surface runoff control.",
-            "Lab Verification: Confirm with direct shear, triaxial, or vane shear testing for final design."
+            geoLine,
+            "Site Investigation: Verify local borehole logs, groundwater level, and seasonal moisture swings.",
+            "Lab Testing: Confirm strength parameters using direct shear, triaxial, or vane shear tests."
           ],
           suggestedInputs: {
-            Depth_m: 10.0, Sand_pct: 35.0, Loam_pct: 40.0, Clay_pct: 25.0,
-            Moisture_Content_pct: 22.0, Dry_Density_g_cm3: 1.50, Liquid_Limit: 40.0, Plastic_Limit: 20.0
+            Depth_m: 10.0,
+            Sand_pct: 34.0,
+            Loam_pct: 38.0,
+            Clay_pct: Math.max(12.0, Math.min(50.0, 28.0 + clayShift)),
+            Moisture_Content_pct: 22.0,
+            Dry_Density_g_cm3: 1.50,
+            Liquid_Limit: 39.0,
+            Plastic_Limit: 20.0
           }
         };
       }
 
       async function fetchPlaceGeotechWithAI(place, apiKey) {
-        const prompt = `You are a geotechnical engineering assistant for a student presentation dashboard.
-For the location "${place}", provide concise, accurate geotechnical and area information.
+        const prompt = `You are a geotechnical engineering assistant for a civil engineering student dashboard.
+For the location "${place}", provide accurate, location-specific geotechnical and area information.
 Return ONLY valid JSON with this exact structure:
 {
-  "place": "${place}",
-  "soil_condition": "2-3 sentences on typical soil types and subsoil conditions in this area",
-  "shear_strength_context": "2-3 sentences on factors affecting soil shear strength here (moisture, clay/fines, density, saturation/slope/water table)",
+  "place": "Official place name, region/state, country",
+  "soil_condition": "2-3 sentences specific to soil types, stratigraphy, and subsoil conditions in ${place}",
+  "shear_strength_context": "2-3 sentences on factors affecting soil shear strength in ${place} (moisture, clay/fines, density, saturation, slope, water table, or geology)",
   "area_features": [
     "Topography & Geology: ...",
     "Climate & Hydrology: ...",
@@ -1104,7 +1245,7 @@ Return ONLY valid JSON with this exact structure:
     "Plastic_Limit": 20.0
   }
 }
-Keep values realistic for preliminary educational demonstration.`;
+Make sure the response is clearly tailored to "${place}" and not generic across different places.`;
 
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
         const resp = await fetch(endpoint, {
@@ -1115,13 +1256,13 @@ Keep values realistic for preliminary educational demonstration.`;
             generationConfig: { responseMimeType: "application/json" }
           })
         });
-        if (!resp.ok) throw new Error(`API error (${resp.status})`);
+        if (!resp.ok) throw new Error(`Gemini API ${resp.status}`);
         const data = await resp.json();
         const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
         const parsed = JSON.parse(rawText);
         return {
           place: parsed.place || place,
-          source: "Gemini AI (Illustrative Regional Estimate)",
+          source: "Gemini AI (gemini-2.5-flash)",
           soilCondition: parsed.soil_condition || "",
           shearStrengthContext: parsed.shear_strength_context || "",
           areaFeatures: Array.isArray(parsed.area_features) ? parsed.area_features : [],
@@ -1144,7 +1285,7 @@ Keep values realistic for preliminary educational demonstration.`;
           </div>
           ${info.suggestedInputs ? `<button id="apply-place-btn" type="button" class="primary" style="margin-top:10px;font-size:0.84rem;">Load Representative Values into Predictor</button>` : ""}
           <p style="margin:10px 0 0;font-size:0.78rem;color:var(--muted);">
-            <em>Disclaimer: Regional AI/fallback summaries are illustrative educational estimates and do not replace site-specific investigation or direct shear / triaxial testing.</em>
+            <em>Disclaimer: Location profiles and AI summaries are preliminary educational estimates and do not replace site investigation or direct shear / triaxial testing.</em>
           </p>
         `;
 
@@ -1176,15 +1317,15 @@ Keep values realistic for preliminary educational demonstration.`;
         const apiKey = (keyInput?.value || "").trim();
         resultBox.innerHTML = `<span style="color:var(--muted);">Analyzing geotechnical &amp; area profile for <strong>${escapeHtml(place)}</strong>...</span>`;
         if (!apiKey) {
-          renderBrief(buildFallbackBrief(place));
+          renderBrief(await buildSmartFallbackBrief(place));
           return;
         }
         try {
           const aiInfo = await fetchPlaceGeotechWithAI(place, apiKey);
           renderBrief(aiInfo);
         } catch (err) {
-          const fb = buildFallbackBrief(place);
-          fb.source = `Fallback Used (${err.message})`;
+          const fb = await buildSmartFallbackBrief(place);
+          fb.source = `${fb.source} (Gemini fallback: ${err.message})`;
           renderBrief(fb);
         }
       }
