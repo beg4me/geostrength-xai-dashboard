@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GeoStrength XAI — Soil Shear Strength & Explainable AI Dashboard</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -264,6 +266,35 @@
       padding: 6px 10px;
     }
 
+    .place-output-grid {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 900px) {
+      .place-output-grid { grid-template-columns: 1fr; }
+    }
+
+    #place-mini-map {
+      height: 250px;
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #e2e8f0;
+      z-index: 1;
+    }
+
+    .ai-result-card {
+      background: var(--surface-alt);
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 0.9rem;
+    }
+
     .grid-2 {
       display: grid;
       grid-template-columns: 1.15fr 0.85fr;
@@ -374,15 +405,6 @@
       color: var(--muted);
     }
 
-    .ai-result-card {
-      margin-top: 12px;
-      background: var(--surface-alt);
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 14px;
-      font-size: 0.9rem;
-    }
-
     body.projector-mode .topbar { padding: 12px 20px; }
     body.projector-mode .kpi-value { font-size: 1.8rem; }
     body.projector-mode .pred-big { font-size: 2.5rem; }
@@ -443,14 +465,14 @@
         <div>
           <h3 style="margin:0;font-size:1.05rem;">AI Place Geotechnical &amp; Area Explorer</h3>
           <p style="margin:2px 0 0;font-size:0.84rem;color:var(--muted);">
-            Search any location (e.g., Kotdwar, Tehri, Dehradun, Pauri) for place-specific soil conditions, shear strength context, and area features.
+            Search any place to open a mini location map and inspect soil conditions, shear strength context, and area features.
           </p>
         </div>
         <input
           id="gemini-api-key-input"
           type="password"
-          placeholder="Gemini API Key (recommended for AI)"
-          title="Stored locally in browser for Gemini AI queries; uses place profile + Open-Meteo geocoding if blank"
+          placeholder="Optional: Gemini API Key"
+          title="Stored locally in browser for live AI queries; works with fallback if left blank"
         />
       </div>
       <div class="place-controls">
@@ -459,10 +481,14 @@
           type="text"
           placeholder="Enter a place name (e.g., Kotdwar, Tehri, Dehradun, Pauri)..."
         />
-        <button id="place-search-btn" type="button" class="primary">Analyze Place with AI</button>
+        <button id="place-search-btn" type="button" class="primary">Locate &amp; Analyze</button>
       </div>
-      <div id="place-ai-result" class="ai-result-card">
-        <strong>Ready for Classroom Demo:</strong> Enter a Gemini API key for live AI responses on any city/town, or search directly to inspect place-specific profiles enriched with Open-Meteo elevation/coordinates.
+
+      <div class="place-output-grid">
+        <div id="place-mini-map"></div>
+        <div id="place-ai-result" class="ai-result-card">
+          <strong>Ready for Classroom Demo:</strong> Enter a place name and click <em>Locate &amp; Analyze</em> to view its map location, soil conditions, shear strength context, and key area features.
+        </div>
       </div>
     </section>
 
@@ -697,7 +723,7 @@
           match: /\btehri\b/i,
           title: "Tehri / New Tehri (Tehri Garhwal, Lesser Himalaya)",
           soilCondition: "Situated in the rugged Lesser Himalayan zone around the Bhagirathi/Bhilangna valleys, Tehri commonly presents colluvial slope debris, residual mountain soils (sandy loam to silty clay loam), and weathered phyllitic/quartzitic rock mass.",
-          shearStrengthContext: "Shear strength on hillslopes is strongly controlled by moisture infiltration, bulk/dry density, fines/clay content, and weak/sheared rock or colluvial slip planes during heavy rain or reservoir/slope saturation.",
+          shearStrengthContext: "Shear strength on hillslopes is strongly controlled by moisture infiltration, bulk/dry density, fines/clay content, and weak/sheared rock or colluvial slip planes during heavy rain or slope saturation.",
           areaFeatures: [
             "Topography & Geology: Steep mountain slopes, deep river valleys, and folded Lesser Himalayan metasedimentary formations (phyllites, quartzites, schists).",
             "Hydrology & Moisture: Monsoon rainfall, slope seepage, and hillside drainage strongly influence pore water pressure and slope stability.",
@@ -716,7 +742,7 @@
           areaFeatures: [
             "Topography & Geology: Intermontane valley basin flanked by Shivalik ridges to the south and Lesser Himalayan slopes to the north.",
             "Hydrology & Moisture: Monsoon recharge and piedmont drainage influence shallow groundwater and seasonal moisture.",
-            "Engineering Focus: Verify strata variation (gravelly Doon alluvium vs. fine lenses) and seismic/foundation checks."
+            "Engineering Focus: Verify strata variation (gravelly Doon alluvium vs. fine lenses) and foundation/seismic checks."
           ],
           suggestedInputs: {
             Depth_m: 9.5, Sand_pct: 42.0, Loam_pct: 37.0, Clay_pct: 21.0,
@@ -1085,6 +1111,68 @@
         document.body.classList.toggle("projector-mode");
       });
 
+      // Mini Map (Leaflet + OpenStreetMap)
+      let miniMap = null;
+      let miniMarker = null;
+
+      function initMiniMap() {
+        if (typeof L === "undefined") return;
+        miniMap = L.map("place-mini-map").setView([30.3165, 78.0322], 9);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 18,
+          attribution: "&copy; OpenStreetMap"
+        }).addTo(miniMap);
+        miniMarker = L.marker([30.3165, 78.0322]).addTo(miniMap).bindPopup("Dehradun, Uttarakhand").openPopup();
+      }
+
+      function updateMiniMap(lat, lon, label) {
+        if (!miniMap || typeof lat !== "number" || typeof lon !== "number") return;
+        miniMap.setView([lat, lon], 11);
+        if (miniMarker) {
+          miniMarker.setLatLng([lat, lon]).bindPopup(escapeHtml(label)).openPopup();
+        } else {
+          miniMarker = L.marker([lat, lon]).addTo(miniMap).bindPopup(escapeHtml(label)).openPopup();
+        }
+        setTimeout(() => miniMap.invalidateSize(), 120);
+      }
+
+      async function fetchPlaceCoords(place) {
+        try {
+          const omUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(place)}&count=1&language=en&format=json`;
+          const omRes = await fetch(omUrl);
+          if (omRes.ok) {
+            const omJson = await omRes.json();
+            const item = omJson?.results?.[0];
+            if (item) {
+              return {
+                lat: item.latitude,
+                lon: item.longitude,
+                elevation: typeof item.elevation === "number" ? item.elevation : null,
+                resolvedName: [item.name, item.admin2, item.admin1, item.country].filter(Boolean).join(", ")
+              };
+            }
+          }
+        } catch {}
+
+        try {
+          const nomUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(place)}&format=json&limit=1`;
+          const nomRes = await fetch(nomUrl, { headers: { Accept: "application/json" } });
+          if (nomRes.ok) {
+            const arr = await nomRes.json();
+            if (Array.isArray(arr) && arr[0]) {
+              return {
+                lat: parseFloat(arr[0].lat),
+                lon: parseFloat(arr[0].lon),
+                elevation: null,
+                resolvedName: arr[0].display_name || place
+              };
+            }
+          }
+        } catch {}
+
+        return null;
+      }
+
       const keyInput = document.getElementById("gemini-api-key-input");
       const placeInput = document.getElementById("place-search-input");
       const searchBtn = document.getElementById("place-search-btn");
@@ -1106,38 +1194,18 @@
           .replace(/"/g, "&quot;");
       }
 
-      async function fetchOpenMeteoGeo(place) {
-        try {
-          const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(place)}&count=1&language=en&format=json`;
-          const res = await fetch(url);
-          if (!res.ok) return null;
-          const json = await res.json();
-          const item = json?.results?.[0];
-          if (!item) return null;
-          return {
-            resolvedName: [item.name, item.admin2, item.admin1, item.country].filter(Boolean).join(", "),
-            latitude: item.latitude,
-            longitude: item.longitude,
-            elevation: item.elevation
-          };
-        } catch {
-          return null;
-        }
-      }
-
-      async function buildSmartFallbackBrief(place) {
-        const geo = await fetchOpenMeteoGeo(place);
+      function buildSmartFallbackBrief(place, geo) {
         const exactMatch = PLACE_PROFILES.find(p => p.match.test(place));
         const elev = typeof geo?.elevation === "number" ? geo.elevation : null;
         const locLabel = geo?.resolvedName || place;
         const geoLine = geo
-          ? `Resolved Location: ${locLabel} (${Number(geo.latitude).toFixed(2)}°N, ${Number(geo.longitude).toFixed(2)}°E${elev !== null ? `, Elevation ~${Math.round(elev)} m` : ""}).`
-          : `Searched Location: ${place}.`;
+          ? `Coordinates & Elevation: ${Number(geo.lat).toFixed(3)}°N, ${Number(geo.lon).toFixed(3)}°E${elev !== null ? ` (~${Math.round(elev)} m ASL)` : ""}.`
+          : `Location: ${place}.`;
 
         if (exactMatch) {
           return {
             place: exactMatch.title,
-            source: geo ? "Place Geotechnical Profile + Open-Meteo Geocoding (No Gemini Key)" : "Place Geotechnical Profile (No Gemini Key)",
+            source: geo ? "Place Geotechnical Profile + Map Geocoding" : "Place Geotechnical Profile",
             soilCondition: exactMatch.soilCondition,
             shearStrengthContext: exactMatch.shearStrengthContext,
             areaFeatures: [geoLine, ...exactMatch.areaFeatures],
@@ -1153,7 +1221,7 @@
         if (isHighHill) {
           return {
             place: locLabel,
-            source: "Open-Meteo Elevation + Terrain Heuristic (No Gemini Key)",
+            source: "Elevation + Terrain Heuristic",
             soilCondition: "Higher-elevation terrain typically features residual hill soils, weathered slope colluvium, and fractured/weathered rock layers with variable fines content.",
             shearStrengthContext: "Shear strength depends on slope saturation, moisture/liquidity index, compaction/density, and potential weak/weathered seams during heavy rain.",
             areaFeatures: [
@@ -1162,14 +1230,9 @@
               "Engineering Focus: Evaluate moisture-induced strength loss, subsurface seepage, and retaining/slope drainage."
             ],
             suggestedInputs: {
-              Depth_m: 9.0,
-              Sand_pct: 28.0,
-              Loam_pct: 42.0,
+              Depth_m: 9.0, Sand_pct: 28.0, Loam_pct: 42.0,
               Clay_pct: Math.max(12.0, Math.min(50.0, 30.0 + clayShift)),
-              Moisture_Content_pct: 24.0,
-              Dry_Density_g_cm3: 1.46,
-              Liquid_Limit: 40.0,
-              Plastic_Limit: 20.0
+              Moisture_Content_pct: 24.0, Dry_Density_g_cm3: 1.46, Liquid_Limit: 40.0, Plastic_Limit: 20.0
             }
           };
         }
@@ -1177,7 +1240,7 @@
         if (isFoothill) {
           return {
             place: locLabel,
-            source: "Open-Meteo Elevation + Foothill/Valley Heuristic (No Gemini Key)",
+            source: "Elevation + Foothill/Valley Heuristic",
             soilCondition: "Moderate-elevation foothill/valley zones commonly show alluvial sand, silt, gravel/boulder lenses, and clay-loam layers depending on proximity to drainage channels.",
             shearStrengthContext: "Shear resistance reflects sand/clay balance, dry density/void ratio, and moisture variations across wet and dry seasons.",
             areaFeatures: [
@@ -1186,21 +1249,16 @@
               "Engineering Focus: Check layer transitions, groundwater/moisture swings, and foundation bearing/settlement."
             ],
             suggestedInputs: {
-              Depth_m: 8.5,
-              Sand_pct: 38.0,
-              Loam_pct: 36.0,
+              Depth_m: 8.5, Sand_pct: 38.0, Loam_pct: 36.0,
               Clay_pct: Math.max(10.0, Math.min(45.0, 26.0 + clayShift)),
-              Moisture_Content_pct: 21.0,
-              Dry_Density_g_cm3: 1.54,
-              Liquid_Limit: 37.0,
-              Plastic_Limit: 19.5
+              Moisture_Content_pct: 21.0, Dry_Density_g_cm3: 1.54, Liquid_Limit: 37.0, Plastic_Limit: 19.5
             }
           };
         }
 
         return {
           place: locLabel,
-          source: geo ? "Open-Meteo Geocoding + Regional Heuristic (No Gemini Key)" : "Regional Geotechnical Heuristic (No Gemini Key)",
+          source: geo ? "Geocoding + Regional Heuristic" : "Regional Geotechnical Heuristic",
           soilCondition: "Subsurface strata vary by local basin/alluvial or sedimentary geology, spanning sandy/silty deposits to cohesive clays with distinct plasticity and void ratios.",
           shearStrengthContext: "Shear strength is governed by clay fraction, liquidity/plasticity index, dry density, and moisture saturation.",
           areaFeatures: [
@@ -1209,21 +1267,20 @@
             "Lab Testing: Confirm strength parameters using direct shear, triaxial, or vane shear tests."
           ],
           suggestedInputs: {
-            Depth_m: 10.0,
-            Sand_pct: 34.0,
-            Loam_pct: 38.0,
+            Depth_m: 10.0, Sand_pct: 34.0, Loam_pct: 38.0,
             Clay_pct: Math.max(12.0, Math.min(50.0, 28.0 + clayShift)),
-            Moisture_Content_pct: 22.0,
-            Dry_Density_g_cm3: 1.50,
-            Liquid_Limit: 39.0,
-            Plastic_Limit: 20.0
+            Moisture_Content_pct: 22.0, Dry_Density_g_cm3: 1.50, Liquid_Limit: 39.0, Plastic_Limit: 20.0
           }
         };
       }
 
-      async function fetchPlaceGeotechWithAI(place, apiKey) {
+      async function fetchPlaceGeotechWithAI(place, apiKey, geo) {
+        const geoHint = geo
+          ? `Resolved coordinates: ${geo.lat}, ${geo.lon}${typeof geo.elevation === "number" ? `, elevation ~${Math.round(geo.elevation)} m` : ""}.`
+          : "";
+
         const prompt = `You are a geotechnical engineering assistant for a civil engineering student dashboard.
-For the location "${place}", provide accurate, location-specific geotechnical and area information.
+For the location "${place}" (${geoHint}), provide accurate, location-specific geotechnical and area information.
 Return ONLY valid JSON with this exact structure:
 {
   "place": "Official place name, region/state, country",
@@ -1244,8 +1301,7 @@ Return ONLY valid JSON with this exact structure:
     "Liquid_Limit": 40.0,
     "Plastic_Limit": 20.0
   }
-}
-Make sure the response is clearly tailored to "${place}" and not generic across different places.`;
+}`;
 
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
         const resp = await fetch(endpoint, {
@@ -1261,8 +1317,8 @@ Make sure the response is clearly tailored to "${place}" and not generic across 
         const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
         const parsed = JSON.parse(rawText);
         return {
-          place: parsed.place || place,
-          source: "Gemini AI (gemini-2.5-flash)",
+          place: parsed.place || geo?.resolvedName || place,
+          source: "Gemini AI + Map Pin",
           soilCondition: parsed.soil_condition || "",
           shearStrengthContext: parsed.shear_strength_context || "",
           areaFeatures: Array.isArray(parsed.area_features) ? parsed.area_features : [],
@@ -1285,7 +1341,7 @@ Make sure the response is clearly tailored to "${place}" and not generic across 
           </div>
           ${info.suggestedInputs ? `<button id="apply-place-btn" type="button" class="primary" style="margin-top:10px;font-size:0.84rem;">Load Representative Values into Predictor</button>` : ""}
           <p style="margin:10px 0 0;font-size:0.78rem;color:var(--muted);">
-            <em>Disclaimer: Location profiles and AI summaries are preliminary educational estimates and do not replace site investigation or direct shear / triaxial testing.</em>
+            <em>Disclaimer: Map pins and soil/area summaries are preliminary educational context and do not replace site-specific investigation or direct shear / triaxial testing.</em>
           </p>
         `;
 
@@ -1315,16 +1371,22 @@ Make sure the response is clearly tailored to "${place}" and not generic across 
           return;
         }
         const apiKey = (keyInput?.value || "").trim();
-        resultBox.innerHTML = `<span style="color:var(--muted);">Analyzing geotechnical &amp; area profile for <strong>${escapeHtml(place)}</strong>...</span>`;
+        resultBox.innerHTML = `<span style="color:var(--muted);">Locating <strong>${escapeHtml(place)}</strong> on map and analyzing soil conditions...</span>`;
+
+        const geo = await fetchPlaceCoords(place);
+        if (geo) {
+          updateMiniMap(geo.lat, geo.lon, geo.resolvedName || place);
+        }
+
         if (!apiKey) {
-          renderBrief(await buildSmartFallbackBrief(place));
+          renderBrief(buildSmartFallbackBrief(place, geo));
           return;
         }
         try {
-          const aiInfo = await fetchPlaceGeotechWithAI(place, apiKey);
+          const aiInfo = await fetchPlaceGeotechWithAI(place, apiKey, geo);
           renderBrief(aiInfo);
         } catch (err) {
-          const fb = await buildSmartFallbackBrief(place);
+          const fb = buildSmartFallbackBrief(place, geo);
           fb.source = `${fb.source} (Gemini fallback: ${err.message})`;
           renderBrief(fb);
         }
@@ -1337,6 +1399,7 @@ Make sure the response is clearly tailored to "${place}" and not generic across 
 
       renderInputs();
       initCharts();
+      initMiniMap();
       updateAll();
     })();
   </script>
