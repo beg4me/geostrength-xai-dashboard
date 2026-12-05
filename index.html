@@ -946,4 +946,258 @@
           const p = PRESETS[btn.dataset.preset];
           if (!p) return;
           state = { ...p };
-          syncInputsFromState
+          syncInputsFromState();
+          updateAll();
+        });
+      });
+
+      document.getElementById("random-row-btn").addEventListener("click", () => {
+        if (uploadedRows.length > 0) {
+          const row = uploadedRows[Math.floor(Math.random() * uploadedRows.length)];
+          FEATURES.forEach(f => {
+            if (row[f.key] !== undefined && !Number.isNaN(parseFloat(row[f.key]))) {
+              state[f.key] = parseFloat(row[f.key]);
+            }
+          });
+        } else {
+          const presetKeys = Object.keys(PRESETS);
+          const base = PRESETS[presetKeys[Math.floor(Math.random() * presetKeys.length)]];
+          state = {
+            ...base,
+            Moisture_Content_pct: +(Math.max(8, Math.min(48, base.Moisture_Content_pct + (Math.random() - 0.5) * 8))).toFixed(1),
+            Clay_pct: +(Math.max(5, Math.min(68, base.Clay_pct + (Math.random() - 0.5) * 10))).toFixed(1)
+          };
+          if (autoSyncToggle.checked) {
+            const denom = Math.max(state.Plasticity_Index, 2.0);
+            state.Liquidity_Index = +Math.min(2.0, Math.max(-1.0, (state.Moisture_Content_pct - state.Plastic_Limit) / denom)).toFixed(2);
+          }
+        }
+        syncInputsFromState();
+        updateAll();
+      });
+
+      document.getElementById("csv-upload-input").addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const text = String(ev.target?.result || "");
+          const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+          if (lines.length < 2) return;
+          const headers = lines[0].split(",").map(h => h.trim());
+          const parsed = [];
+          for (let i = 1; i < lines.length; i++) {
+            const vals = lines[i].split(",").map(v => v.trim());
+            if (vals.length !== headers.length) continue;
+            const obj = {};
+            headers.forEach((h, idx) => {
+              const num = parseFloat(vals[idx]);
+              obj[h] = Number.isNaN(num) ? vals[idx] : num;
+            });
+            const tau = obj.Shear_Strength_kPa;
+            const li = obj.Liquidity_Index;
+            const validTau = tau === undefined || (tau > 0 && tau < 500);
+            const validLI = li === undefined || (li >= -1.5 && li <= 2.5);
+            if (validTau && validLI) parsed.push(obj);
+          }
+          if (parsed.length > 0) {
+            uploadedRows = parsed;
+            document.getElementById("kpi-rows").innerHTML = `${parsed.length} <span style="font-size:0.95rem;font-weight:600;color:var(--muted);">/ ${lines.length - 1} CSV rows</span>`;
+            document.getElementById("kpi-data-sub").textContent = `Loaded "${file.name}" (anomaly-filtered)`;
+            const first = parsed[0];
+            FEATURES.forEach(f => {
+              if (first[f.key] !== undefined && !Number.isNaN(parseFloat(first[f.key]))) {
+                state[f.key] = parseFloat(first[f.key]);
+              }
+            });
+            syncInputsFromState();
+            updateAll();
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById("print-report-btn").addEventListener("click", () => window.print());
+      document.getElementById("projector-mode-btn").addEventListener("click", () => {
+        document.body.classList.toggle("projector-mode");
+      });
+
+      const keyInput = document.getElementById("gemini-api-key-input");
+      const placeInput = document.getElementById("place-search-input");
+      const searchBtn = document.getElementById("place-search-btn");
+      const resultBox = document.getElementById("place-ai-result");
+      const SAVED_KEY = "geostrength_gemini_api_key";
+
+      if (keyInput && localStorage.getItem(SAVED_KEY)) {
+        keyInput.value = localStorage.getItem(SAVED_KEY);
+      }
+      keyInput?.addEventListener("change", () => {
+        localStorage.setItem(SAVED_KEY, keyInput.value.trim());
+      });
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function buildFallbackBrief(place) {
+        const p = place.toLowerCase();
+        const isHill = /pauri|garhwal|dehradun|shimla|nainital|mussoorie|himalaya|uttarakhand|himachal|hill|mountain/.test(p);
+        if (isHill) {
+          return {
+            place,
+            source: "Offline / Regional Geotechnical Fallback (No API Key Used)",
+            soilCondition: "Hilly and mountain foothill zones commonly exhibit colluvial and residual soils, weathered rock fragments/gravel, and sandy-silt or silty-clay lenses depending on slope position.",
+            shearStrengthContext: "Shear strength is sensitive to moisture ingress, dry density/compaction, clay/fines content, and pore water pressure during monsoon or seepage events.",
+            areaFeatures: [
+              "Topography & Slopes: Moderate to steep slopes, ridges, and drainage channels requiring slope-stability checks.",
+              "Hydrology & Moisture: Seasonal rainfall and subsurface seepage can lower effective stress and increase instability risk.",
+              "Engineering Note: Prioritize slope drainage, retaining wall design, and site-specific borehole verification."
+            ],
+            suggestedInputs: {
+              Depth_m: 8.0, Sand_pct: 32.0, Loam_pct: 42.0, Clay_pct: 26.0,
+              Moisture_Content_pct: 24.0, Dry_Density_g_cm3: 1.45, Liquid_Limit: 38.0, Plastic_Limit: 20.0
+            }
+          };
+        }
+        return {
+          place,
+          source: "Offline / General Geotechnical Fallback (No API Key Used)",
+          soilCondition: "Local subsoil composition depends on regional geology—ranging from alluvial sand, silt, and clay deposits in basins to cohesive or granular layers elsewhere.",
+          shearStrengthContext: "Shear strength depends on clay percentage, liquidity/plasticity index, dry density/void ratio, and moisture saturation.",
+          areaFeatures: [
+            "Site Context: Check local stratigraphy, groundwater table depth, and seasonal moisture variations.",
+            "Foundation & Earthworks: Evaluate bearing capacity, settlement potential, and surface runoff control.",
+            "Lab Verification: Confirm with direct shear, triaxial, or vane shear testing for final design."
+          ],
+          suggestedInputs: {
+            Depth_m: 10.0, Sand_pct: 35.0, Loam_pct: 40.0, Clay_pct: 25.0,
+            Moisture_Content_pct: 22.0, Dry_Density_g_cm3: 1.50, Liquid_Limit: 40.0, Plastic_Limit: 20.0
+          }
+        };
+      }
+
+      async function fetchPlaceGeotechWithAI(place, apiKey) {
+        const prompt = `You are a geotechnical engineering assistant for a student presentation dashboard.
+For the location "${place}", provide concise, accurate geotechnical and area information.
+Return ONLY valid JSON with this exact structure:
+{
+  "place": "${place}",
+  "soil_condition": "2-3 sentences on typical soil types and subsoil conditions in this area",
+  "shear_strength_context": "2-3 sentences on factors affecting soil shear strength here (moisture, clay/fines, density, saturation/slope/water table)",
+  "area_features": [
+    "Topography & Geology: ...",
+    "Climate & Hydrology: ...",
+    "Key Geotechnical / Construction Considerations: ..."
+  ],
+  "representative_values": {
+    "Depth_m": 10.0,
+    "Sand_pct": 30.0,
+    "Loam_pct": 40.0,
+    "Clay_pct": 30.0,
+    "Moisture_Content_pct": 22.0,
+    "Dry_Density_g_cm3": 1.48,
+    "Liquid_Limit": 40.0,
+    "Plastic_Limit": 20.0
+  }
+}
+Keep values realistic for preliminary educational demonstration.`;
+
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const resp = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: "application/json" }
+          })
+        });
+        if (!resp.ok) throw new Error(`API error (${resp.status})`);
+        const data = await resp.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const parsed = JSON.parse(rawText);
+        return {
+          place: parsed.place || place,
+          source: "Gemini AI (Illustrative Regional Estimate)",
+          soilCondition: parsed.soil_condition || "",
+          shearStrengthContext: parsed.shear_strength_context || "",
+          areaFeatures: Array.isArray(parsed.area_features) ? parsed.area_features : [],
+          suggestedInputs: parsed.representative_values || null
+        };
+      }
+
+      function renderBrief(info) {
+        const lis = (info.areaFeatures || []).map(item => `<li>${escapeHtml(item)}</li>`).join("");
+        resultBox.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;">
+            <strong style="font-size:1rem;">${escapeHtml(info.place)}</strong>
+            <span style="font-size:0.78rem;color:var(--muted);">${escapeHtml(info.source)}</span>
+          </div>
+          <p style="margin:8px 0;"><strong>Soil Condition:</strong> ${escapeHtml(info.soilCondition)}</p>
+          <p style="margin:8px 0;"><strong>Shear Strength &amp; Stability Context:</strong> ${escapeHtml(info.shearStrengthContext)}</p>
+          <div style="margin-top:8px;">
+            <strong>Important Features of the Area:</strong>
+            <ul style="margin:4px 0 0 18px;">${lis}</ul>
+          </div>
+          ${info.suggestedInputs ? `<button id="apply-place-btn" type="button" class="primary" style="margin-top:10px;font-size:0.84rem;">Load Representative Values into Predictor</button>` : ""}
+          <p style="margin:10px 0 0;font-size:0.78rem;color:var(--muted);">
+            <em>Disclaimer: Regional AI/fallback summaries are illustrative educational estimates and do not replace site-specific investigation or direct shear / triaxial testing.</em>
+          </p>
+        `;
+
+        document.getElementById("apply-place-btn")?.addEventListener("click", () => {
+          const vals = info.suggestedInputs;
+          Object.entries(vals).forEach(([k, v]) => {
+            if (typeof v === "number" && !Number.isNaN(v) && state[k] !== undefined) {
+              state[k] = v;
+            }
+          });
+          if (autoSyncToggle.checked) {
+            state.Plasticity_Index = Math.max(1.0, +(state.Liquid_Limit - state.Plastic_Limit).toFixed(2));
+            const denom = Math.max(state.Plasticity_Index, 2.0);
+            state.Liquidity_Index = +Math.min(2.0, Math.max(-1.0, (state.Moisture_Content_pct - state.Plastic_Limit) / denom)).toFixed(2);
+            state.Void_Ratio = +Math.min(1.8, Math.max(0.25, 2.65 / Math.max(state.Dry_Density_g_cm3, 0.8) - 1.0)).toFixed(2);
+            state.Wet_Density_g_cm3 = +(state.Dry_Density_g_cm3 * (1.0 + state.Moisture_Content_pct / 100.0)).toFixed(2);
+          }
+          syncInputsFromState();
+          updateAll();
+        });
+      }
+
+      async function handlePlaceSearch() {
+        const place = (placeInput?.value || "").trim();
+        if (!place) {
+          resultBox.innerHTML = `<span style="color:var(--danger);">Please enter a place name first.</span>`;
+          return;
+        }
+        const apiKey = (keyInput?.value || "").trim();
+        resultBox.innerHTML = `<span style="color:var(--muted);">Analyzing geotechnical &amp; area profile for <strong>${escapeHtml(place)}</strong>...</span>`;
+        if (!apiKey) {
+          renderBrief(buildFallbackBrief(place));
+          return;
+        }
+        try {
+          const aiInfo = await fetchPlaceGeotechWithAI(place, apiKey);
+          renderBrief(aiInfo);
+        } catch (err) {
+          const fb = buildFallbackBrief(place);
+          fb.source = `Fallback Used (${err.message})`;
+          renderBrief(fb);
+        }
+      }
+
+      searchBtn?.addEventListener("click", handlePlaceSearch);
+      placeInput?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") handlePlaceSearch();
+      });
+
+      renderInputs();
+      initCharts();
+      updateAll();
+    })();
+  </script>
+</body>
+</html>
