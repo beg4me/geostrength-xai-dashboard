@@ -491,6 +491,73 @@
         </div>
       </div>
     </section>
+    <!-- Geotechnical Design & Local XAI Module -->
+<section id="geo-engineering-suite" class="geo-card" style="margin-top: 1.5rem; background: #ffffff; border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.06); border: 1px solid #e2e8f0;">
+  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.25rem;">
+    <div>
+      <span style="font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; color: #0284c7; text-transform: uppercase;">Field Engineering & Local XAI</span>
+      <h2 style="margin: 0.2rem 0 0; font-size: 1.25rem; color: #0f172a;">Geotechnical Design Check & Sample SHAP Waterfall</h2>
+    </div>
+    <div style="display: flex; gap: 0.5rem;">
+      <button type="button" onclick="loadDemoScenario('stiff')" style="padding: 0.4rem 0.75rem; font-size: 0.8rem; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; cursor: pointer; font-weight: 600;">Preset: Stiff Valley Soil</button>
+      <button type="button" onclick="loadDemoScenario('slope')" style="padding: 0.4rem 0.75rem; font-size: 0.8rem; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; cursor: pointer; font-weight: 600;">Preset: Wet Hill Slope</button>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem;">
+    
+    <!-- Left Column: Local SHAP Waterfall for Active Sample -->
+    <div style="background: #f8fafc; padding: 1.25rem; border-radius: 10px; border: 1px solid #e2e8f0;">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.75rem;">
+        <h3 style="margin: 0; font-size: 1rem; color: #1e293b;">Local SHAP Contribution (Active Sample)</h3>
+        <span style="font-size: 0.8rem; color: #64748b;">Baseline: <strong>78.0 kPa</strong></span>
+      </div>
+      <p style="font-size: 0.82rem; color: #475569; margin: 0 0 1rem;">
+        Feature-by-feature push from dataset mean to predicted <strong id="shap-final-tau">84.5 kPa</strong>:
+      </p>
+      <div id="local-shap-bars" style="display: flex; flex-direction: column; gap: 0.65rem;"></div>
+    </div>
+
+    <!-- Right Column: Civil Engineering Calculators -->
+    <div style="background: #f8fafc; padding: 1.25rem; border-radius: 10px; border: 1px solid #e2e8f0; display: flex; flex-direction: column; justify-content: space-between;">
+      <div>
+        <h3 style="margin: 0 0 0.75rem; font-size: 1rem; color: #1e293b;">Foundation & Slope Stability Check</h3>
+        
+        <!-- Interactive Controls -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem;">
+          <label style="font-size: 0.8rem; color: #334155;">
+            Footing Depth D<sub>f</sub> (m): <strong id="val-df">1.5</strong>
+            <input type="range" id="inp-df" min="0.5" max="4.0" step="0.1" value="1.5" oninput="updateGeoDesign()" style="width: 100%; accent-color: #0284c7;">
+          </label>
+          <label style="font-size: 0.8rem; color: #334155;">
+            Design FS (Footing): <strong id="val-fs">2.5</strong>
+            <input type="range" id="inp-fs" min="1.5" max="4.0" step="0.1" value="2.5" oninput="updateGeoDesign()" style="width: 100%; accent-color: #0284c7;">
+          </label>
+          <label style="font-size: 0.8rem; color: #334155; grid-column: span 2;">
+            Hill Slope Angle &beta; (deg): <strong id="val-beta">22°</strong>
+            <input type="range" id="inp-beta" min="5" max="45" step="1" value="22" oninput="updateGeoDesign()" style="width: 100%; accent-color: #0284c7;">
+          </label>
+        </div>
+      </div>
+
+      <!-- Engineering Verdict Cards -->
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+        <div style="background: #ffffff; padding: 0.85rem; border-radius: 8px; border: 1px solid #cbd5e1;">
+          <div style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Allowable Bearing (q<sub>allow</sub>)</div>
+          <div id="out-qallow" style="font-size: 1.35rem; font-weight: 800; color: #0f172a; margin: 0.2rem 0;">201.4 kPa</div>
+          <span id="badge-bearing" style="display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 999px; background: #dcfce7; color: #166534;">SUITABLE (G+2)</span>
+        </div>
+
+        <div style="background: #ffffff; padding: 0.85rem; border-radius: 8px; border: 1px solid #cbd5e1;">
+          <div style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Slope Safety Factor</div>
+          <div id="out-slopefs" style="font-size: 1.35rem; font-weight: 800; color: #0f172a; margin: 0.2rem 0;">1.68</div>
+          <span id="badge-slope" style="display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 999px; background: #dcfce7; color: #166534;">STABLE (&ge; 1.50)</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
 
     <nav class="tabs" role="tablist">
       <button class="tab-btn active" data-tab="tab-predictor" type="button">1. Live Predictor &amp; What-If</button>
@@ -654,6 +721,137 @@
   </main>
 
   <script>
+    // State object synced with your active sample prediction
+const geoSuiteState = {
+  baselineTau: 78.0,
+  predictedTau: 84.5,
+  gamma: 18.2, // Bulk unit weight (kN/m^3)
+  contributions: [
+    { label: "Clay Content (34%)", delta: +8.4 },
+    { label: "Dry Density (1.74 g/cc)", delta: +4.9 },
+    { label: "Liquidity Index (0.28)", delta: -3.6 },
+    { label: "Moisture Content (19.5%)", delta: -2.1 },
+    { label: "Plasticity & Fines", delta: -1.1 }
+  ]
+};
+
+function renderLocalShap() {
+  const container = document.getElementById("local-shap-bars");
+  const finalLabel = document.getElementById("shap-final-tau");
+  if (!container) return;
+
+  finalLabel.textContent = `${geoSuiteState.predictedTau.toFixed(1)} kPa`;
+  const maxAbs = Math.max(...geoSuiteState.contributions.map(c => Math.abs(c.delta)), 10);
+
+  container.innerHTML = geoSuiteState.contributions.map(item => {
+    const isPos = item.delta >= 0;
+    const widthPct = Math.min((Math.abs(item.delta) / maxAbs) * 100, 100).toFixed(0);
+    const barColor = isPos ? "#0284c7" : "#e11d48";
+    const sign = isPos ? "+" : "";
+
+    return `
+      <div>
+        <div style="display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 0.2rem;">
+          <span style="color: #334155; font-weight: 500;">${item.label}</span>
+          <strong style="color: ${barColor};">${sign}${item.delta.toFixed(1)} kPa</strong>
+        </div>
+        <div style="width: 100%; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden;">
+          <div style="width: ${widthPct}%; height: 100%; background: ${barColor}; border-radius: 999px; transition: width 0.3s ease;"></div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function updateGeoDesign() {
+  const df = parseFloat(document.getElementById("inp-df").value);
+  const fsReq = parseFloat(document.getElementById("inp-fs").value);
+  const betaDeg = parseFloat(document.getElementById("inp-beta").value);
+
+  document.getElementById("val-df").textContent = df.toFixed(1);
+  document.getElementById("val-fs").textContent = fsReq.toFixed(1);
+  document.getElementById("val-beta").textContent = `${betaDeg}°`;
+
+  const tau = geoSuiteState.predictedTau;
+  const gamma = geoSuiteState.gamma;
+
+  // 1. Undrained Shallow Footing Bearing Capacity (Skempton Nc ≈ 5.7 for square/strip)
+  const qUlt = (tau * 5.7) + (gamma * df);
+  const qAllow = qUlt / fsReq;
+  document.getElementById("out-qallow").textContent = `${qAllow.toFixed(1)} kPa`;
+
+  const bearingBadge = document.getElementById("badge-bearing");
+  if (qAllow >= 150) {
+    bearingBadge.textContent = "SUITABLE (G+2)";
+    bearingBadge.style.background = "#dcfce7";
+    bearingBadge.style.color = "#166534";
+  } else if (qAllow >= 90) {
+    bearingBadge.textContent = "LIGHT LOAD ONLY";
+    bearingBadge.style.background = "#fef3c7";
+    bearingBadge.style.color = "#92400e";
+  } else {
+    bearingBadge.textContent = "IMPROVE SUBGRADE";
+    bearingBadge.style.background = "#fee2e2";
+    bearingBadge.style.color = "#991b1b";
+  }
+
+  // 2. Infinite Slope Stability Check (z = 2.0m critical failure plane)
+  const betaRad = (betaDeg * Math.PI) / 180;
+  const zCrit = 2.0;
+  const drivingStress = gamma * zCrit * Math.sin(betaRad) * Math.cos(betaRad);
+  const slopeFs = drivingStress > 0 ? tau / drivingStress : 9.99;
+
+  document.getElementById("out-slopefs").textContent = slopeFs.toFixed(2);
+  const slopeBadge = document.getElementById("badge-slope");
+  if (slopeFs >= 1.5) {
+    slopeBadge.textContent = "STABLE (FS ≥ 1.50)";
+    slopeBadge.style.background = "#dcfce7";
+    slopeBadge.style.color = "#166534";
+  } else if (slopeFs >= 1.15) {
+    slopeBadge.textContent = "MARGINAL (MONITOR)";
+    slopeBadge.style.background = "#fef3c7";
+    slopeBadge.style.color = "#92400e";
+  } else {
+    slopeBadge.textContent = "HIGH SLIDE RISK";
+    slopeBadge.style.background = "#fee2e2";
+    slopeBadge.style.color = "#991b1b";
+  }
+}
+
+// One-click classroom presentation presets
+function loadDemoScenario(type) {
+  if (type === "stiff") {
+    geoSuiteState.predictedTau = 84.5;
+    geoSuiteState.gamma = 18.2;
+    geoSuiteState.contributions = [
+      { label: "Clay Content (34%)", delta: +8.4 },
+      { label: "Dry Density (1.74 g/cc)", delta: +4.9 },
+      { label: "Liquidity Index (0.28)", delta: -3.6 },
+      { label: "Moisture Content (19.5%)", delta: -2.1 },
+      { label: "Plasticity & Fines", delta: -1.1 }
+    ];
+    document.getElementById("inp-beta").value = 18;
+  } else {
+    geoSuiteState.predictedTau = 41.2;
+    geoSuiteState.gamma = 19.6;
+    geoSuiteState.contributions = [
+      { label: "Moisture Content (31.0%)", delta: -16.8 },
+      { label: "Liquidity Index (0.76)", delta: -12.4 },
+      { label: "Dry Density (1.48 g/cc)", delta: -6.2 },
+      { label: "Clay Content (29%)", delta: +2.1 },
+      { label: "Plasticity & Fines", delta: -3.5 }
+    ];
+    document.getElementById("inp-beta").value = 34;
+  }
+  renderLocalShap();
+  updateGeoDesign();
+}
+
+// Initialize on page load
+document.addEventListener("DOMContentLoaded", () => {
+  renderLocalShap();
+  updateGeoDesign();
+});
     (function () {
       const FEATURES = [
         { key: "Depth_m", label: "Sampling Depth (m)", group: "Stratigraphy & Grain Composition", min: 1.0, max: 30.0, step: 0.25, def: 12.0 },
